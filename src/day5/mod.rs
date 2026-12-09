@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use itertools::Itertools;
+use std::collections::HashSet;
 
 #[derive(Debug, Copy, Clone)]
 enum MBtn {
@@ -70,60 +70,60 @@ fn press_btns(btns: Vec<MBtn>) -> usize {
     output
 }
 
-fn get_sum_most_3(input: &str) -> usize {
+fn get_sum_bfs(input: &str) -> usize {
     let btns = parse_btns(input);
-    let combos: Vec<Vec<_>> = (1..=3)
-        .flat_map(|len| std::iter::repeat_n(btns.iter().copied(), len).multi_cartesian_product())
-        .collect();
+    let mut results: HashSet<usize> = HashSet::new();
+    let mut last_results: HashSet<usize> = HashSet::from([0]);
+    let mut current_results: HashSet<usize> = HashSet::new();
 
-    let mut res = vec![];
-    for combo in combos {
-        let number = press_btns(combo.to_owned());
-        if number != 0 {
-            res.push(number);
+    for _i in 0..3 {
+        // check all possibilities from each of last result
+        for input in &last_results {
+            for btn in &btns {
+                current_results.insert(btn.press(*input));
+            }
         }
+        // new results become last results and start again
+        results.extend(&last_results);
+        last_results.clear();
+        last_results.extend(&current_results);
+        current_results.clear();
     }
-    res.sort();
-    res.dedup();
+    results.extend(&last_results);
 
-    res.iter().sum()
+    results.iter().sum()
 }
 
-fn press_btns_with_limit(btns: Vec<MBtn>) -> usize {
-    let mut output = 0;
-    for btn in btns {
-        if output == 0 && !btn.allow_zero_input() {
-            return 0;
-        }
-        let number = btn.press(output);
-        if number.to_string().len() > 4 {
-            return output;
-        }
-        output = number;
-    }
-    output
-}
-
-fn get_sum_all(input: &str) -> usize {
+fn get_sum_bfs_with_limit(input: &str) -> usize {
     let btns = parse_btns(input);
-    log::info!("getting combos start");
-    let combos: Vec<Vec<_>> = (1..=8)
-        .flat_map(|len| std::iter::repeat_n(btns.iter().copied(), len).multi_cartesian_product())
-        .collect();
+    let mut results: HashSet<usize> = HashSet::new();
+    let mut last_results: HashSet<usize> = HashSet::from([0]);
+    let mut current_results: HashSet<usize> = HashSet::new();
 
-    log::info!("getting combos done, {}", combos.len());
-
-    let mut res = vec![];
-    for combo in combos {
-        let number = press_btns_with_limit(combo.to_owned());
-        if number != 0 {
-            res.push(number);
+    loop {
+        // check all possibilities from each of last result
+        for input in &last_results {
+            for btn in &btns {
+                let res = btn.press(*input);
+                if res <= 9999 {
+                    current_results.insert(res);
+                }
+            }
         }
-    }
-    res.sort();
-    res.dedup();
 
-    res.iter().sum()
+        if current_results.len() == last_results.len() {
+            break;
+        }
+
+        // new results become last results and start again
+        results.extend(&last_results);
+        last_results.clear();
+        last_results.extend(&current_results);
+        current_results.clear();
+    }
+    results.extend(&last_results);
+
+    results.iter().sum()
 }
 
 #[cfg(test)]
@@ -137,17 +137,18 @@ mod test {
 
         assert_eq!(press_btns(parse_btns("[9] [oct] [/2]")), 5);
         let input = std::fs::read_to_string("src/day5/input-1").unwrap();
-        assert_eq!(get_sum_most_3(&input), 4268);
+        assert_eq!(get_sum_bfs(&input), 4268);
+
         let input = std::fs::read_to_string("src/day5/input-2").unwrap();
-        assert_eq!(get_sum_most_3(&input), 0);
+        assert_eq!(get_sum_bfs(&input), 24359);
     }
 
     #[test]
     fn test_day5_2() {
         init();
-        // let input = std::fs::read_to_string("src/day5/input-1").unwrap();
-        // assert_eq!(get_sum_all(&input), 35332647);
+        let input = std::fs::read_to_string("src/day5/input-1").unwrap();
+        assert_eq!(get_sum_bfs_with_limit(&input), 35332647);
         let input = std::fs::read_to_string("src/day5/input-2").unwrap();
-        assert_eq!(get_sum_all(&input), 0);
+        assert_eq!(get_sum_bfs_with_limit(&input), 37891524);
     }
 }
